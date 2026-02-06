@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="es">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mailflow · MDS</title>
+  <style>
+    :root {
+      --border: #e6e8eb;
+      --muted: #777;
+      --bg: #fafafa;
+      --card: #fff;
+      --soft: #f6f7f8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      margin: 0;
+      background: var(--bg);
+      color: #232323;
+    }
+
+    .wrap {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 18px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 380px 420px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    h2 {
+      margin: 0 0 8px;
+    }
+
+    h3 {
+      margin: 0 0 10px;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.3;
+    }
+
+    input[type=file] {
+      width: 100%;
+      margin: 10px 0;
+    }
+
+    button {
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid #ccc;
+      background: #fff;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    button:disabled {
+      opacity: .55;
+      cursor: not-allowed;
+    }
+
+    .btnRow {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border: 1px solid #eee;
+      border-radius: 999px;
+      font-size: 12px;
+      color: #555;
+      background: var(--soft);
+    }
+
+    .list {
+      max-height: 74vh;
+      overflow: auto;
+      border-top: 1px solid #eee;
+      margin-top: 10px;
+    }
+
+    .item {
+      padding: 10px;
+      border-bottom: 1px solid #eee;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .item b {
+      font-size: 13px;
+    }
+
+    .item:hover {
+      background: #fafcff;
+    }
+
+    .item.active {
+      outline: 2px solid rgba(0, 95, 255, .25);
+      border-radius: 10px;
+    }
+
+    .btns {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .block {
+      border: 1px solid #eee;
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #fff;
+    }
+
+    .blockLeft {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .blockLeft b {
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    select {
+      padding: 4px 6px;
+      border-radius: 8px;
+      border: 1px solid #ddd;
+    }
+
+    iframe {
+      width: 100%;
+      height: calc(100vh - 170px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: #fff;
+    }
+
+    .sticky {
+      position: sticky;
+      top: 14px;
+    }
+
+    @media (max-width: 1200px) {
+      .row {
+        grid-template-columns: 1fr;
+      }
+
+      iframe {
+        height: 70vh;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <h2>MDS (Excel → Preview/Builder)</h2>
+    <p class="muted">Sube el Excel MDS, selecciona una fila, ajusta bloques y mira el preview a la derecha. Sin abrir
+      pestañas.</p>
+
+    <div class="row">
+      <!-- LEFT: upload + actions -->
+      <div class="card sticky">
+        <h3>1) Subir Excel MDS</h3>
+        <input id="file" type="file" accept=".xlsx,.xls" />
+        <div class="btnRow">
+          <button id="btnUpload">Subir</button>
+          <button id="btnZip" disabled>Generar ZIP</button>
+          <button id="btnPng" disabled>PNG fila</button>
+        </div>
+
+        <div id="status" class="muted" style="margin-top:10px;"></div>
+        <div id="tokenBox" class="muted" style="margin-top:6px;"></div>
+
+        <div style="margin-top:12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <span class="pill" id="currentRow">Fila: -</span>
+          <button id="btnOpenPreview" disabled>Ver HTML</button>
+          <button id="btnOpenBuilder" disabled>Ver Builder</button>
+        </div>
+
+        <hr style="border:none;border-top:1px solid #eee;margin:14px 0;">
+
+        <h3>Builder (Bloques)</h3>
+        <div id="builderBlocks" class="muted">Selecciona una fila…</div>
+
+        <div class="btnRow" style="margin-top:10px;">
+          <button id="btnSaveLayout" disabled>Guardar layout</button>
+          <button id="btnRefreshPreview" disabled>Refrescar preview</button>
+        </div>
+        <div id="builderStatus" class="muted" style="margin-top:8px;"></div>
+      </div>
+
+      <!-- MIDDLE: rows -->
+      <div class="card">
+        <h3>2) Filas</h3>
+        <div id="rows" class="list"></div>
+      </div>
+
+      <!-- RIGHT: preview/builder iframe -->
+      <div class="card">
+        <h3 id="rightTitle">3) Preview / Builder</h3>
+        <iframe id="previewFrame" src="about:blank"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===== state =====
+    let MDS_TOKEN = "";
+    let rows = [];
+    let CURRENT_IDX = null;
+    let CURRENT_LABEL = "";
+
+    // layout in-memory for current row
+    let layout = null;
+
+    const elRows = document.getElementById("rows");
+    const elStatus = document.getElementById("status");
+    const elToken = document.getElementById("tokenBox");
+    const elCurrentRow = document.getElementById("currentRow");
+    const elBlocks = document.getElementById("builderBlocks");
+    const elBuilderStatus = document.getElementById("builderStatus");
+    const frame = document.getElementById("previewFrame");
+    const rightTitle = document.getElementById("rightTitle");
+
+    const btnUpload = document.getElementById("btnUpload");
+    const btnZip = document.getElementById("btnZip");
+    const btnPng = document.getElementById("btnPng");
+    const btnOpenPreview = document.getElementById("btnOpenPreview");
+    const btnOpenBuilder = document.getElementById("btnOpenBuilder");
+    const btnSaveLayout = document.getElementById("btnSaveLayout");
+    const btnRefreshPreview = document.getElementById("btnRefreshPreview");
+
+    function cacheBust(url) {
+      const u = new URL(url, window.location.origin);
+      u.searchParams.set("_t", Date.now().toString());
+      return u.toString();
+    }
+
+    function setCurrent(idx, label) {
+      CURRENT_IDX = Number.isInteger(idx) ? idx : null;
+      CURRENT_LABEL = label || "";
+
+      elCurrentRow.textContent = CURRENT_IDX === null ? "Fila: -" : `Fila: ${CURRENT_IDX} · ${CURRENT_LABEL}`.trim();
+
+      const enabledRow = (MDS_TOKEN && Number.isInteger(CURRENT_IDX));
+      btnOpenPreview.disabled = !enabledRow;
+      btnOpenBuilder.disabled = !enabledRow;
+      btnPng.disabled = !enabledRow;
+
+      btnZip.disabled = !MDS_TOKEN;
+
+      btnSaveLayout.disabled = !enabledRow;
+      btnRefreshPreview.disabled = !enabledRow;
+
+      // when selecting row: fetch layout
+      if (enabledRow) loadLayout();
+      else {
+        layout = null;
+        elBlocks.textContent = "Selecciona una fila…";
+      }
+    }
+
+    function openPreview() {
+      if (!MDS_TOKEN || !Number.isInteger(CURRENT_IDX)) return;
+      rightTitle.textContent = `3) Preview — ${CURRENT_LABEL || ("idx " + CURRENT_IDX)}`;
+      frame.src = cacheBust(`/preview-mds-built?token=${encodeURIComponent(MDS_TOKEN)}&idx=${encodeURIComponent(CURRENT_IDX)}`);
+    }
+
+    function openBuilderPage() {
+      if (!MDS_TOKEN || !Number.isInteger(CURRENT_IDX)) return;
+      rightTitle.textContent = `3) Builder — ${CURRENT_LABEL || ("idx " + CURRENT_IDX)}`;
+      frame.src = cacheBust(`/mds-builder?token=${encodeURIComponent(MDS_TOKEN)}&idx=${encodeURIComponent(CURRENT_IDX)}`);
+    }
+
+    function renderRows() {
+      elRows.innerHTML = "";
+      rows.forEach((r) => {
+        const div = document.createElement("div");
+        div.className = "item";
+        if (CURRENT_IDX === r.idx) div.classList.add("active");
+
+        div.innerHTML = `
+          <div style="min-width:0">
+            <div><b>${r.label || ("Fila " + r.idx)}</b></div>
+            <div class="muted">idx: ${r.idx}</div>
+          </div>
+          <div class="btns">
+            <button data-a="sel">Seleccionar</button>
+            <button data-a="pv">Ver</button>
+            <button data-a="bd">Builder</button>
+          </div>
+        `;
+
+        div.querySelector('[data-a="sel"]').addEventListener("click", () => {
+          setCurrent(r.idx, r.label);
+          renderRows();
+        });
+        div.querySelector('[data-a="pv"]').addEventListener("click", () => {
+          setCurrent(r.idx, r.label);
+          renderRows();
+          openPreview();
+        });
+        div.querySelector('[data-a="bd"]').addEventListener("click", () => {
+          setCurrent(r.idx, r.label);
+          renderRows();
+          openBuilderPage();
+        });
+
+        elRows.appendChild(div);
+      });
+    }
+
+    // ===== builder ui =====
+    function renderBlocks() {
+      if (!layout || !Array.isArray(layout)) {
+        elBlocks.textContent = "Sin layout (selecciona una fila).";
+        return;
+      }
+
+      elBlocks.innerHTML = "";
+      layout.forEach((b, i) => {
+        const div = document.createElement("div");
+        div.className = "block";
+
+        let extra = "";
+        if (b.id === "md2") {
+          extra = `
+            <span class="muted">Modo:</span>
+            <select data-md2="${i}">
+              <option value="auto">auto</option>
+              <option value="cards">cards</option>
+              <option value="text">text</option>
+              <option value="off">off</option>
+            </select>
+          `;
+        }
+
+        div.innerHTML = `
+          <div class="blockLeft">
+            <input type="checkbox" data-en="${i}" ${b.enabled ? "checked" : ""}>
+            <b title="${(b.label || b.id)}">${(b.label || b.id)}</b>
+          </div>
+          <div class="btns">
+            ${extra}
+            <button data-up="${i}">↑</button>
+            <button data-dn="${i}">↓</button>
+          </div>
+        `;
+
+        // md2 mode
+        if (b.id === "md2") {
+          const sel = div.querySelector(`select[data-md2="${i}"]`);
+          sel.value = b.mode || "auto";
+          sel.addEventListener("change", (e) => {
+            layout[i].mode = e.target.value;
+            if (e.target.value === "off") layout[i].enabled = false;
+            renderBlocks();
+          });
+        }
+
+        // enabled
+        div.querySelector(`input[data-en="${i}"]`).addEventListener("change", (e) => {
+          layout[i].enabled = !!e.target.checked;
+          if (layout[i].id === "md2" && !layout[i].enabled) layout[i].mode = "off";
+          if (layout[i].id === "md2" && layout[i].enabled && layout[i].mode === "off") layout[i].mode = "auto";
+          renderBlocks();
+        });
+
+        // up/down
+        div.querySelector(`button[data-up="${i}"]`).addEventListener("click", () => {
+          if (i === 0) return;
+          const tmp = layout[i - 1]; layout[i - 1] = layout[i]; layout[i] = tmp;
+          renderBlocks();
+        });
+        div.querySelector(`button[data-dn="${i}"]`).addEventListener("click", () => {
+          if (i === layout.length - 1) return;
+          const tmp = layout[i + 1]; layout[i + 1] = layout[i]; layout[i] = tmp;
+          renderBlocks();
+        });
+
+        elBlocks.appendChild(div);
+      });
+    }
+
+    async function loadLayout() {
+      elBuilderStatus.textContent = "Cargando layout…";
+      const res = await fetch(`/mds/get-layout?token=${encodeURIComponent(MDS_TOKEN)}&idx=${encodeURIComponent(CURRENT_IDX)}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        elBuilderStatus.textContent = data.error || "Error cargando layout";
+        layout = null;
+        renderBlocks();
+        return;
+      }
+      layout = data.layout || [];
+      elBuilderStatus.textContent = "Layout cargado ✅";
+      renderBlocks();
+    }
+
+    async function saveLayout() {
+      if (!MDS_TOKEN || !Number.isInteger(CURRENT_IDX) || !layout) return;
+      elBuilderStatus.textContent = "Guardando…";
+
+      const res = await fetch("/mds/save-layout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: MDS_TOKEN, idx: CURRENT_IDX, layout })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        elBuilderStatus.textContent = data.error || "Error guardando";
+        return;
+      }
+      elBuilderStatus.textContent = "Guardado ✅";
+    }
+
+    // ===== restore token =====
+    async function restoreSession() {
+      const urlToken = new URLSearchParams(location.search).get("token");
+      const saved = localStorage.getItem("mds_token");
+      MDS_TOKEN = (urlToken || saved || "").trim();
+      if (!MDS_TOKEN) return;
+
+      elStatus.textContent = "Restaurando sesión MDS…";
+      elToken.textContent = `token: ${MDS_TOKEN}`;
+
+      const res = await fetch(`/mds/rows?token=${encodeURIComponent(MDS_TOKEN)}`);
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        elStatus.textContent = data.error || "Token inválido o expirado. Sube el Excel nuevamente.";
+        localStorage.removeItem("mds_token");
+        MDS_TOKEN = "";
+        return;
+      }
+
+      rows = data.rows || [];
+      elStatus.textContent = `OK. Filas: ${rows.length}`;
+      renderRows();
+      btnZip.disabled = !MDS_TOKEN;
+    }
+    restoreSession();
+
+    // ===== events =====
+    document.getElementById("btnUpload").addEventListener("click", async () => {
+      const f = document.getElementById("file").files[0];
+      if (!f) { elStatus.textContent = "Selecciona un Excel primero."; return; }
+
+      elStatus.textContent = "Subiendo…";
+      const fd = new FormData();
+      fd.append("excel", f);
+
+      const res = await fetch("/upload-mds-excel", { method: "POST", body: fd });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) { elStatus.textContent = data.error || "Error al subir."; return; }
+
+      MDS_TOKEN = data.token;
+      localStorage.setItem("mds_token", MDS_TOKEN);
+      elToken.textContent = `token: ${MDS_TOKEN}`;
+
+      rows = data.rows || [];
+      elStatus.textContent = `OK. Filas: ${rows.length}`;
+
+      setCurrent(null, "");
+      renderRows();
+      btnZip.disabled = !MDS_TOKEN;
+    });
+
+    btnOpenPreview.addEventListener("click", openPreview);
+    btnOpenBuilder.addEventListener("click", openBuilderPage);
+
+    btnRefreshPreview.addEventListener("click", openPreview);
+
+    btnSaveLayout.addEventListener("click", async () => {
+      await saveLayout();
+      openPreview();
+    });
+
+    btnZip.addEventListener("click", () => {
+      if (!MDS_TOKEN) return;
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = "/generate-mds-from-token";
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = "token";
+      input.value = MDS_TOKEN;
+      form.appendChild(input);
+      document.body.appendChild(form);
+      form.submit();
+      form.remove();
+    });
+
+    btnPng.addEventListener("click", () => {
+      if (!MDS_TOKEN || !Number.isInteger(CURRENT_IDX)) return;
+      window.location.href = `/capture-mds-png?token=${encodeURIComponent(MDS_TOKEN)}&idx=${encodeURIComponent(CURRENT_IDX)}`;
+    });
+  </script>
+</body>
+
+</html>

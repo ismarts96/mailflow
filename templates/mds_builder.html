@@ -1,0 +1,181 @@
+<!doctype html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <title>MDS Builder</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 16px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 16px;
+    }
+
+    .box {
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .block {
+      border: 1px solid #eee;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .muted {
+      color: #666;
+      font-size: 13px;
+    }
+
+    iframe {
+      width: 100%;
+      height: 80vh;
+      border: 1px solid #ddd;
+      border-radius: 10px;
+    }
+
+    select {
+      padding: 4px;
+    }
+
+    button {
+      padding: 6px 10px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="muted"><a href="/mds">← Volver</a></div>
+  <h2>MDS Builder: {{ label }}</h2>
+  <div class="muted">token={{ token }} | idx={{ idx }}</div>
+
+  <div class="grid">
+    <div class="box">
+      <h3>Bloques</h3>
+      <div id="blocks"></div>
+      <hr>
+      <button id="save">Guardar layout</button>
+      <button id="refresh">Refrescar preview</button>
+      <div id="status" class="muted" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="box">
+      <h3>Preview</h3>
+      <iframe id="pv" src="/preview-mds-built?token={{ token }}&idx={{ idx }}"></iframe>
+    </div>
+  </div>
+
+  <script>
+    const TOKEN = "{{ token }}";
+    const IDX = {{ idx }};
+    let layout = {{ layout | tojson }};
+
+    function renderBlocks() {
+      const root = document.getElementById("blocks");
+      root.innerHTML = "";
+
+      layout.forEach((b, i) => {
+        const div = document.createElement("div");
+        div.className = "block";
+
+        let extra = "";
+        if (b.id === "md2") {
+          extra = `
+            <div class="muted" style="display:flex;gap:6px;align-items:center;">
+              <span>Modo:</span>
+              <select data-md2mode="${i}">
+                <option value="auto">auto</option>
+                <option value="cards">cards</option>
+                <option value="text">text</option>
+                <option value="off">off</option>
+              </select>
+            </div>
+          `;
+        }
+
+        div.innerHTML = `
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="checkbox" data-enabled="${i}" ${b.enabled ? "checked" : ""}>
+            <b>${b.label || b.id}</b>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            ${extra}
+            <button data-up="${i}">↑</button>
+            <button data-down="${i}">↓</button>
+          </div>
+        `;
+        root.appendChild(div);
+
+        if (b.id === "md2") {
+          const sel = div.querySelector(`select[data-md2mode="${i}"]`);
+          sel.value = b.mode || "auto";
+          sel.addEventListener("change", (e) => {
+            layout[i].mode = e.target.value;
+            if (e.target.value === "off") layout[i].enabled = false;
+            renderBlocks();
+          });
+        }
+
+        const chk = div.querySelector(`input[data-enabled="${i}"]`);
+        chk.addEventListener("change", (e) => {
+          layout[i].enabled = !!e.target.checked;
+          if (layout[i].id === "md2" && !layout[i].enabled) layout[i].mode = "off";
+          if (layout[i].id === "md2" && layout[i].enabled && layout[i].mode === "off") layout[i].mode = "auto";
+          renderBlocks();
+        });
+
+        div.querySelector(`button[data-up="${i}"]`).addEventListener("click", () => {
+          if (i === 0) return;
+          const tmp = layout[i - 1]; layout[i - 1] = layout[i]; layout[i] = tmp;
+          renderBlocks();
+        });
+        div.querySelector(`button[data-down="${i}"]`).addEventListener("click", () => {
+          if (i === layout.length - 1) return;
+          const tmp = layout[i + 1]; layout[i + 1] = layout[i]; layout[i] = tmp;
+          renderBlocks();
+        });
+      });
+    }
+
+    async function saveLayout() {
+      const res = await fetch("/mds/save-layout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: TOKEN, idx: IDX, layout })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        document.getElementById("status").textContent = data.error || "Error";
+        return false;
+      }
+      document.getElementById("status").textContent = "Guardado ✅";
+      return true;
+    }
+
+    function refreshPreview() {
+      const pv = document.getElementById("pv");
+      pv.src = `/preview-mds-built?token=${TOKEN}&idx=${IDX}&t=${Date.now()}`;
+    }
+
+    document.getElementById("save").addEventListener("click", async () => {
+      const ok = await saveLayout();
+      if (ok) refreshPreview();
+    });
+    document.getElementById("refresh").addEventListener("click", refreshPreview);
+
+    renderBlocks();
+  </script>
+</body>
+
+</html>
